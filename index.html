@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Planner</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f7f5f0;
+      --surface: #ffffff;
+      --surface2: #f1ede6;
+      --border: rgba(0, 0, 0, 0.10);
+      --border2: rgba(0, 0, 0, 0.18);
+      --text: #1a1814;
+      --text2: #6b6760;
+      --text3: #a09d98;
+      --green: #3B6D11;
+      --green-bg: #eaf3de;
+      --green-mid: #639922;
+      --coral: #993C1D;
+      --coral-bg: #faece7;
+      --coral-mid: #D85A30;
+      --amber: #BA7517;
+      --amber-bg: #faeeda;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 0.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.25rem 1.5rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .sidebar-logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      color: var(--text);
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .logo-dot {
+      width: 10px;
+      height: 10px;
+      background: var(--coral-mid);
+      border-radius: 50%;
+    }
+
+    .sidebar-sub {
+      font-size: 12px;
+      color: var(--text3);
+      margin-bottom: 1.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .proj-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .proj-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .proj-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text2);
+      transition: background 0.15s, color 0.15s;
+      border: 0.5px solid transparent;
+    }
+
+    .proj-item:hover {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .proj-item.active {
+      background: var(--surface2);
+      color: var(--text);
+      border-color: var(--border);
+      font-weight: 500;
+    }
+
+    .proj-badge {
+      margin-left: auto;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 20px;
+      background: var(--surface2);
+      color: var(--text3);
+    }
+
+    .proj-item.active .proj-badge {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .proj-del-btn {
+      margin-left: 2px;
+      background: none;
+      border: none;
+      color: var(--text3);
+      cursor: pointer;
+      font-size: 14px;
+      opacity: 0;
+      padding: 0 2px;
+      line-height: 1;
+      transition: opacity 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+
+    .proj-item:hover .proj-del-btn {
+      opacity: 1;
+    }
+
+    .proj-del-btn:hover {
+      color: var(--coral);
+    }
+
+    .add-proj-btn {
+      margin-top: 0.75rem;
+      width: 100%;
+      padding: 8px;
+      border: 0.5px dashed var(--border2);
+      background: transparent;
+      border-radius: var(--radius);
+      font-size: 13px;
+      color: var(--text3);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .add-proj-btn:hover {
+      background: var(--surface2);
+      color: var(--text2);
+    }
+
+    /* ── MAIN ── */
+    .main {
+      flex: 1;
+      padding: 2.5rem 2.5rem 3rem;
+      max-width: 900px;
+    }
+
+    .main-header {
+      margin-bottom: 2rem;
+      border-bottom: 0.5px solid var(--border);
+      padding-bottom: 1.25rem;
+    }
+
+    .project-title-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .project-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 32px;
+      color: var(--text);
+      border: 1.5px solid transparent;
+      border-radius: 6px;
+      padding: 2px 8px;
+      cursor: text;
+      outline: none;
+      background: transparent;
+      transition: border-color 0.2s;
+      min-width: 60px;
+    }
+
+    .project-title:focus,
+    .project-title:hover {
+      border-color: var(--border2);
+    }
+
+    .project-title:empty::before {
+      content: attr(data-ph);
+      color: var(--text3);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 3px 11px;
+      border-radius: 20px;
+    }
+
+    .pill-total {
+      background: var(--surface2);
+      color: var(--text2);
+    }
+
+    .pill-done {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .pill-left {
+      background: var(--coral-bg);
+      color: var(--coral);
+    }
+
+    .progress-bar-wrap {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 4px;
+      margin-top: 10px;
+      overflow: hidden;
+      max-width: 400px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--green-mid);
+      border-radius: 4px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── TASK INPUT ── */
+    .task-input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+      align-items: center;
+    }
+
+    .task-input-row input {
+      flex: 1;
+      height: 40px;
+      font-size: 14px;
+      padding: 0 14px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border2);
+      background: var(--surface);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      box-shadow: var(--shadow);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .task-input-row input:focus {
+      border-color: var(--coral-mid);
+    }
+
+    .task-input-row input::placeholder {
+      color: var(--text3);
+    }
+
+    .btn-add {
+      height: 40px;
+      padding: 0 20px;
+      background: var(--text);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn-add:hover {
+      opacity: 0.82;
+    }
+
+    .btn-add:active {
+      transform: scale(0.97);
+    }
+
+    /* ── TASK LIST ── */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 40px;
+    }
+
+    .task-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      transition: opacity 0.2s, box-shadow 0.2s, border-color 0.2s;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .task-card.done {
+      opacity: 0.52;
+    }
+
+    .task-card:hover {
+      border-color: var(--border2);
+    }
+
+    .task-num {
+      font-size: 12px;
+      color: var(--text3);
+      min-width: 24px;
+      text-align: right;
+      user-select: none;
+      font-weight: 500;
+    }
+
+    .task-checkbox {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border2);
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .task-checkbox.checked {
+      background: var(--green-mid);
+      border-color: var(--green-mid);
+    }
+
+    .task-checkbox svg {
+      display: none;
+    }
+
+    .task-checkbox.checked svg {
+      display: block;
+    }
+
+    .task-text-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .task-text {
+      font-size: 14px;
+      color: var(--text);
+      line-height: 1.4;
+      cursor: text;
+      outline: none;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 1px 4px;
+      background: transparent;
+      transition: border-color 0.15s, background 0.15s;
+      display: inline-block;
+      width: 100%;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .task-text:focus {
+      border-color: var(--border2);
+      background: var(--surface2);
+    }
+
+    .task-card.done .task-text {
+      text-decoration: line-through;
+      color: var(--text3);
+    }
+
+    .task-created {
+      font-size: 11px;
+      color: var(--text3);
+      white-space: nowrap;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .task-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text3);
+      cursor: pointer;
+      border-radius: 6px;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .task-card:hover .task-btn {
+      opacity: 1;
+    }
+
+    .task-btn:hover {
+      color: var(--coral);
+      background: var(--coral-bg);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text3);
+      font-size: 14px;
+      border: 0.5px dashed var(--border2);
+      border-radius: var(--radius-lg);
+    }
+
+    .empty-state strong {
+      display: block;
+      font-size: 18px;
+      font-family: 'DM Serif Display', serif;
+      margin-bottom: 6px;
+      color: var(--text2);
+    }
+
+    /* ── DIVIDER ── */
+    .section-divider {
+      height: 0.5px;
+      background: var(--border);
+      margin: 2rem 0 1.75rem;
+    }
+
+    /* ── CHART SECTION ── */
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+
+    .chart-header h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      font-weight: 400;
+      color: var(--text);
+    }
+
+    .chart-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ctab {
+      font-size: 12px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text2);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .ctab.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 240px;
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 18px;
+      font-size: 12px;
+      color: var(--text2);
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .ldot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 10px 20px;
+      border-radius: 100px;
+      font-size: 13px;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── MODAL ── */
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-bg.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      width: 360px;
+      box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal h3 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      margin-bottom: 1rem;
+    }
+
+    .modal input {
+      width: 100%;
+      height: 40px;
+      font-size: 14px;
+      padding: 0 12px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      margin-bottom: 1rem;
+    }
+
+    .modal input:focus {
+      border-color: var(--coral-mid);
+    }
+
+    .modal-btns {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn-cancel {
+      height: 36px;
+      padding: 0 16px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text2);
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+
+    .btn-cancel:hover {
+      background: var(--surface2);
+    }
+
+    .btn-confirm {
+      height: 36px;
+      padding: 0 16px;
+      background: var(--text);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      transition: opacity 0.15s;
+    }
+
+    .btn-confirm:hover {
+      opacity: 0.8;
+    }
+
+    .no-project {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 60vh;
+      gap: 12px;
+    }
+
+    .no-project h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 24px;
+      color: var(--text2);
+    }
+
+    .no-project p {
+      font-size: 14px;
+      color: var(--text3);
+    }
+
+    @media (max-width: 700px) {
+      .sidebar {
+        width: 200px;
+        padding: 1.5rem 1rem 1rem;
+      }
+
+      .main {
+        padding: 1.5rem 1.25rem 2rem;
+      }
+
+      .project-title {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <span class="logo-dot"></span> Planner
+      </div>
+      <p class="sidebar-sub">Task boshqaruvi</p>
+
+      <p class="proj-label">Loyihalar</p>
+      <div class="proj-list" id="proj-list"></div>
+      <button class="add-proj-btn" id="open-add-proj">+ Yangi loyiha</button>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main" id="main-area">
+      <div class="no-project" id="no-project-view">
+        <h2>Loyiha tanlanmagan</h2>
+        <p>Chapdan loyiha tanlang yoki yangi qo'shing.</p>
+      </div>
+
+      <div id="project-view" style="display:none;">
+        <!-- Header -->
+        <div class="main-header">
+          <div class="project-title-wrap">
+            <div class="project-title" id="proj-title-el" contenteditable="true" data-ph="Loyiha nomi..."
+              spellcheck="false"></div>
+          </div>
+          <div class="header-meta">
+            <span class="pill pill-total" id="stat-total">Jami: 0</span>
+            <span class="pill pill-done" id="stat-done">Bajarildi: 0</span>
+            <span class="pill pill-left" id="stat-left">Qoldi: 0</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Add task -->
+        <div class="task-input-row">
+          <input type="text" id="task-input" placeholder="Yangi vazifa yozing va Enter bosing..." maxlength="200" />
+          <button class="btn-add" id="btn-add-task">+ Qo'shish</button>
+        </div>
+
+        <!-- Task list -->
+        <div class="task-list" id="task-list"></div>
+
+        <!-- Chart -->
+        <div class="section-divider"></div>
+        <div class="chart-header">
+          <h2>Tahlil grafigi</h2>
+          <div class="chart-tabs">
+            <button class="ctab active" data-tab="bar">Shtrix</button>
+            <button class="ctab" data-tab="doughnut">Donut</button>
+            <button class="ctab" data-tab="line">Chiziq</button>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="main-chart"></canvas>
+        </div>
+        <div class="chart-legend">
+          <span><span class="ldot" style="background:#639922;"></span>Bajarildi</span>
+          <span><span class="ldot" style="background:#D85A30;"></span>Qolgan</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ADD PROJECT MODAL -->
+  <div class="modal-bg" id="add-proj-modal">
+    <div class="modal">
+      <h3>Yangi loyiha</h3>
+      <input type="text" id="new-proj-input" placeholder="Loyiha nomi..." maxlength="80" />
+      <div class="modal-btns">
+        <button class="btn-cancel" id="cancel-proj">Bekor</button>
+        <button class="btn-confirm" id="confirm-proj">Yaratish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ════════════════════════════════════════
+       DATABASE  (IndexedDB  CRUD)
+       ════════════════════════════════════════ */
+
+    const DB_NAME = 'TaskPlannerDB';
+    const DB_VER = 1;
+    let db = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = e => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('projects')) {
+            const ps = d.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
+            ps.createIndex('name', 'name', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('tasks')) {
+            const ts = d.createObjectStore('tasks', { keyPath: 'id', autoIncrement: true });
+            ts.createIndex('projectId', 'projectId', { unique: false });
+          }
+        };
+        req.onsuccess = e => { db = e.target.result; resolve(db); };
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    /* ── projects CRUD ── */
+    function getAllProjects() {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('projects', 'readonly');
+        const req = tx.objectStore('projects').getAll();
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    function createProject(name) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('projects', 'readwrite');
+        const req = tx.objectStore('projects').add({ name, createdAt: Date.now() });
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    function updateProject(id, name) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('projects', 'readwrite');
+        const store = tx.objectStore('projects');
+        const get = store.get(id);
+        get.onsuccess = () => {
+          const obj = get.result;
+          obj.name = name;
+          const put = store.put(obj);
+          put.onsuccess = () => res();
+          put.onerror = () => rej(put.error);
+        };
+      });
+    }
+    function deleteProject(id) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction(['projects', 'tasks'], 'readwrite');
+        tx.objectStore('projects').delete(id);
+        const idx = tx.objectStore('tasks').index('projectId');
+        const req = idx.getAllKeys(IDBKeyRange.only(id));
+        req.onsuccess = () => {
+          req.result.forEach(k => tx.objectStore('tasks').delete(k));
+          tx.oncomplete = () => res();
+        };
+        tx.onerror = () => rej(tx.error);
+      });
+    }
+
+    /* ── tasks CRUD ── */
+    function getTasksByProject(projectId) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('tasks', 'readonly');
+        const req = tx.objectStore('tasks').index('projectId').getAll(IDBKeyRange.only(projectId));
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    function createTask(projectId, text) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('tasks', 'readwrite');
+        const req = tx.objectStore('tasks').add({
+          projectId, text, done: false, createdAt: Date.now()
+        });
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    function updateTask(id, changes) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('tasks', 'readwrite');
+        const store = tx.objectStore('tasks');
+        const get = store.get(id);
+        get.onsuccess = () => {
+          const obj = { ...get.result, ...changes };
+          const put = store.put(obj);
+          put.onsuccess = () => res();
+          put.onerror = () => rej(put.error);
+        };
+      });
+    }
+    function deleteTask(id) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction('tasks', 'readwrite');
+        const req = tx.objectStore('tasks').delete(id);
+        req.onsuccess = () => res();
+        req.onerror = () => rej(req.error);
+      });
+    }
+
+    /* ════════════════════════════════════════
+       APP STATE
+       ════════════════════════════════════════ */
+    let projects = [];
+    let tasks = [];
+    let activeProj = null;
+    let chartInst = null;
+    let chartTab = 'bar';
+
+    /* ════════════════════════════════════════
+       UI HELPERS
+       ════════════════════════════════════════ */
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function formatDate(ts) {
+      const d = new Date(ts);
+      return d.toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit' });
+    }
+
+    /* ════════════════════════════════════════
+       RENDER PROJECTS (sidebar)
+       ════════════════════════════════════════ */
+    async function renderProjects() {
+      projects = await getAllProjects();
+      const list = document.getElementById('proj-list');
+      list.innerHTML = '';
+      projects.forEach(p => {
+        const tasksCount = tasks.filter ? 0 : 0; // placeholder
+        const item = document.createElement('div');
+        item.className = 'proj-item' + (activeProj && activeProj.id === p.id ? ' active' : '');
+        item.dataset.id = p.id;
+        item.innerHTML = `
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name)}</span>
+      <span class="proj-badge" id="badge-${p.id}">–</span>
+      <button class="proj-del-btn" data-del="${p.id}" title="O'chirish">×</button>
+    `;
+        item.addEventListener('click', async e => {
+          if (e.target.closest('.proj-del-btn')) return;
+          await selectProject(p.id);
+        });
+        item.querySelector('.proj-del-btn').addEventListener('click', async e => {
+          e.stopPropagation();
+          if (!confirm(`"${p.name}" loyihasini barcha vazifalari bilan o'chirasizmi?`)) return;
+          await deleteProject(p.id);
+          if (activeProj && activeProj.id === p.id) {
+            activeProj = null;
+            tasks = [];
+            showNoProject();
+          }
+          toast('Loyiha o\'chirildi');
+          await renderProjects();
+        });
+        list.appendChild(item);
+      });
+      // Update task count badges
+      await updateBadges();
+    }
+
+    async function updateBadges() {
+      for (const p of projects) {
+        const tks = await getTasksByProject(p.id);
+        const el = document.getElementById('badge-' + p.id);
+        if (el) el.textContent = tks.length;
+      }
+    }
+
+    function showNoProject() {
+      document.getElementById('no-project-view').style.display = '';
+      document.getElementById('project-view').style.display = 'none';
+    }
+
+    /* ════════════════════════════════════════
+       SELECT PROJECT
+       ════════════════════════════════════════ */
+    async function selectProject(id) {
+      activeProj = projects.find(p => p.id === id);
+      tasks = await getTasksByProject(id);
+      tasks.sort((a, b) => a.createdAt - b.createdAt);
+
+      document.getElementById('no-project-view').style.display = 'none';
+      document.getElementById('project-view').style.display = '';
+
+      const titleEl = document.getElementById('proj-title-el');
+      titleEl.textContent = activeProj.name;
+
+      renderTaskList();
+      renderChart();
+      await renderProjects(); // refresh active highlight
+    }
+
+    /* ════════════════════════════════════════
+       RENDER TASKS
+       ════════════════════════════════════════ */
+    function renderTaskList() {
+      const list = document.getElementById('task-list');
+      list.innerHTML = '';
+
+      if (tasks.length === 0) {
+        list.innerHTML = `<div class="empty-state"><strong>Hali vazifa yo'q</strong>Yuqoridan yangi vazifa qo'shing.</div>`;
+        updateStats();
+        return;
+      }
+
+      tasks.forEach((t, i) => {
+        const card = document.createElement('div');
+        card.className = 'task-card' + (t.done ? ' done' : '');
+        card.dataset.id = t.id;
+        card.innerHTML = `
+      <span class="task-num">${i + 1}.</span>
+      <div class="task-checkbox ${t.done ? 'checked' : ''}" data-id="${t.id}">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="task-text-wrap">
+        <div class="task-text" contenteditable="true" spellcheck="false"
+             data-id="${t.id}">${esc(t.text)}</div>
+      </div>
+      <span class="task-created">${formatDate(t.createdAt)}</span>
+      <div class="task-actions">
+        <button class="task-btn" data-del="${t.id}" title="O'chirish">✕</button>
+      </div>
+    `;
+
+        // Toggle done
+        card.querySelector('.task-checkbox').addEventListener('click', async () => {
+          await updateTask(t.id, { done: !t.done });
+          tasks = await getTasksByProject(activeProj.id);
+          tasks.sort((a, b) => a.createdAt - b.createdAt);
+          renderTaskList();
+          renderChart();
+          await updateBadges();
+        });
+
+        // Inline edit
+        const textEl = card.querySelector('.task-text');
+        textEl.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); textEl.blur(); }
+        });
+        textEl.addEventListener('blur', async () => {
+          const newText = textEl.textContent.trim();
+          if (!newText) { textEl.textContent = t.text; return; }
+          if (newText === t.text) return;
+          await updateTask(t.id, { text: newText });
+          t.text = newText;
+          toast('Vazifa yangilandi');
+        });
+
+        // Delete
+        card.querySelector('.task-btn').addEventListener('click', async () => {
+          await deleteTask(t.id);
+          tasks = tasks.filter(x => x.id !== t.id);
+          renderTaskList();
+          renderChart();
+          await updateBadges();
+          toast('Vazifa o\'chirildi');
+        });
+
+        list.appendChild(card);
+      });
+
+      updateStats();
+    }
+
+    function updateStats() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.done).length;
+      const left = total - done;
+      document.getElementById('stat-total').textContent = 'Jami: ' + total;
+      document.getElementById('stat-done').textContent = 'Bajarildi: ' + done;
+      document.getElementById('stat-left').textContent = 'Qoldi: ' + left;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById('progress-fill').style.width = pct + '%';
+    }
+
+    /* ════════════════════════════════════════
+       CHART
+       ════════════════════════════════════════ */
+    function renderChart() {
+      if (chartInst) { chartInst.destroy(); chartInst = null; }
+      const ctx = document.getElementById('main-chart').getContext('2d');
+      const done = tasks.filter(t => t.done).length;
+      const left = tasks.length - done;
+      const GREEN = '#639922', CORAL = '#D85A30';
+
+      if (tasks.length === 0) return;
+
+      if (chartTab === 'bar') {
+        const labels = tasks.map((t, i) => {
+          const txt = t.text.length > 14 ? t.text.slice(0, 13) + '…' : t.text;
+          return (i + 1) + '. ' + txt;
+        });
+        chartInst = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              data: tasks.map(t => t.done ? 1 : 0),
+              backgroundColor: tasks.map(t => t.done ? GREEN : CORAL),
+              borderRadius: 6, borderSkipped: false
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false }, tooltip: {
+                callbacks: { label: c => c.raw === 1 ? ' Bajarildi' : ' Bajarilmadi' }
+              }
+            },
+            scales: {
+              y: { display: false, max: 1.4 },
+              x: { ticks: { font: { size: 11 }, color: '#888', maxRotation: 35 }, grid: { display: false } }
+            }
+          }
+        });
+      } else if (chartTab === 'doughnut') {
+        chartInst = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Bajarildi', 'Qolgan'],
+            datasets: [{
+              data: [done, left],
+              backgroundColor: [GREEN, CORAL],
+              borderWidth: 0, hoverOffset: 8
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            cutout: '65%',
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.raw } } }
+          }
+        });
+      } else {
+        let count = 0;
+        const cumDone = tasks.map(t => { if (t.done) count++; return count; });
+        chartInst = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: tasks.map((_, i) => (i + 1) + '. vazifa'),
+            datasets: [{
+              label: 'Bajarilganlar',
+              data: cumDone,
+              borderColor: GREEN,
+              backgroundColor: 'rgba(99,153,34,0.12)',
+              fill: true, tension: 0.4,
+              pointRadius: 5, pointBackgroundColor: GREEN, borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { min: 0, ticks: { stepSize: 1, color: '#888', font: { size: 11 } }, grid: { color: 'rgba(0,0,0,0.06)' } },
+              x: { ticks: { color: '#888', font: { size: 11 }, maxRotation: 35 }, grid: { display: false } }
+            }
+          }
+        });
+      }
+    }
+
+    /* ════════════════════════════════════════
+       EVENT HANDLERS
+       ════════════════════════════════════════ */
+
+    // Add task
+    async function addTask() {
+      const input = document.getElementById('task-input');
+      const text = input.value.trim();
+      if (!text || !activeProj) return;
+      const newId = await createTask(activeProj.id, text);
+      input.value = '';
+      tasks = await getTasksByProject(activeProj.id);
+      tasks.sort((a, b) => a.createdAt - b.createdAt);
+      renderTaskList();
+      renderChart();
+      await updateBadges();
+      toast('Vazifa qo\'shildi');
+    }
+
+    document.getElementById('btn-add-task').addEventListener('click', addTask);
+    document.getElementById('task-input').addEventListener('keydown', e => { if (e.key === 'Enter') addTask(); });
+
+    // Project title edit
+    const titleEl = document.getElementById('proj-title-el');
+    titleEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); titleEl.blur(); } });
+    titleEl.addEventListener('blur', async () => {
+      const name = titleEl.textContent.trim();
+      if (!name || !activeProj) { titleEl.textContent = activeProj?.name || ''; return; }
+      if (name === activeProj.name) return;
+      await updateProject(activeProj.id, name);
+      activeProj.name = name;
+      await renderProjects();
+      toast('Loyiha yangilandi');
+    });
+
+    // Chart tabs
+    document.querySelectorAll('.ctab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ctab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        chartTab = btn.dataset.tab;
+        renderChart();
+      });
+    });
+
+    // Add project modal
+    document.getElementById('open-add-proj').addEventListener('click', () => {
+      document.getElementById('new-proj-input').value = '';
+      document.getElementById('add-proj-modal').classList.add('open');
+      setTimeout(() => document.getElementById('new-proj-input').focus(), 50);
+    });
+    document.getElementById('cancel-proj').addEventListener('click', () => {
+      document.getElementById('add-proj-modal').classList.remove('open');
+    });
+    document.getElementById('add-proj-modal').addEventListener('click', e => {
+      if (e.target === document.getElementById('add-proj-modal'))
+        document.getElementById('add-proj-modal').classList.remove('open');
+    });
+    document.getElementById('new-proj-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('confirm-proj').click();
+    });
+    document.getElementById('confirm-proj').addEventListener('click', async () => {
+      const name = document.getElementById('new-proj-input').value.trim();
+      if (!name) return;
+      const id = await createProject(name);
+      document.getElementById('add-proj-modal').classList.remove('open');
+      await renderProjects();
+      await selectProject(id);
+      toast('Loyiha yaratildi');
+    });
+
+    /* ════════════════════════════════════════
+       INIT
+       ════════════════════════════════════════ */
+    function esc(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    openDB().then(async () => {
+      await renderProjects();
+      if (projects.length > 0) {
+        await selectProject(projects[projects.length - 1].id);
+      }
+    });
+  </script>
+</body>
+
+</html>
